@@ -6,6 +6,15 @@
 
 Repository GitHub: [ndh1808/roomcare-ai](https://github.com/ndh1808/roomcare-ai). Bản web hiện dùng fallback demo + SQLite tạm trên hosting, chỉ dùng dữ liệu giả. Xem [trạng thái bàn giao](docs/DEPLOYMENT_STATUS.md) và [hướng dẫn bật Gemini/Supabase](docs/DEPLOYMENT.md).
 
+## Cải tiến AEAT v1 (Adaptive Evidence-Aware Triage)
+
+- Kiểm tra dấu hiệu nguy hiểm trong văn bản trước khi gọi Gemini; nếu có, không chờ AI hoặc hỏi bổ sung.
+- Gemini tiếp tục phân loại văn bản và ảnh khi có API key và người thuê đồng ý. Chế độ demo chỉ dùng từ khóa, không đọc ảnh.
+- Đo độ phủ của bốn nhóm thông tin: đặc thù loại sự cố, hiện tượng, vị trí, thời điểm. Đây là heuristic dựa trên dấu hiệu và câu trả lời, không phải xác suất đúng hay bằng chứng đã xác minh.
+- Hỏi theo trường còn thiếu, tối đa hai câu trong mỗi lượt phân tích; cho phép bỏ qua hoặc gửi phiếu ngay. Phân tích lại sau khi bổ sung; nếu còn thiếu, đánh dấu cần chủ trọ xác minh.
+- Kết quả AEAT lưu trong cột JSON hiện có, không thay đổi schema database; phiếu cũ vẫn xem được.
+- Kiểm thử riêng: `python -m pytest -q tests/test_aeat_upgrade.py`. Độ chính xác Gemini thật, chất lượng ảnh và mức cải thiện so với baseline cần đo trên bộ dữ liệu có nhãn. Chưa tuyên bố kết quả định lượng.
+
 ## Chức năng
 
 - Sinh viên nhập phòng, mô tả và ảnh; xem kết quả phân loại, mức ưu tiên, tóm tắt và câu hỏi bổ sung.
