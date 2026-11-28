@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 import os
 from pathlib import Path
 
+from .ai import DEFAULT_MODEL
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -12,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class Settings:
     database_url: str = field(default=f"sqlite:///{(ROOT / 'data' / 'roomcare.db').as_posix()}", repr=False)
     gemini_api_key: str = field(default="", repr=False)
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = DEFAULT_MODEL
     admin_username: str = "chu-tro"
     admin_password_hash: str = field(default="", repr=False)
     demo_mode: bool = True
@@ -61,8 +63,8 @@ def load_settings() -> Settings:
         raise ValueError("DEMO_MODE phải là true hoặc false.")
     settings = Settings(
         database_url=str(values.get("DATABASE_URL") or default.database_url),
-        gemini_api_key=str(values.get("GEMINI_API_KEY") or ""),
-        gemini_model=str(values.get("GEMINI_MODEL") or default.gemini_model),
+        gemini_api_key=str(values.get("GEMINI_API_KEY") or "").strip(),
+        gemini_model=str(values.get("GEMINI_MODEL") or "").strip() or default.gemini_model,
         admin_username=str(values.get("ADMIN_USERNAME") or default.admin_username),
         admin_password_hash=str(values.get("ADMIN_PASSWORD_HASH") or ""),
         demo_mode=raw_demo in {"true", "1", "yes"},

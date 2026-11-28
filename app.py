@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 
 from roomcare.ai import CATEGORIES, PRIORITIES, analyze_issue, enforce_safety, generate_report, detect_emergency
-from roomcare.aeat import assess, compose_description, MAX_ANSWER
+from roomcare.aeat import assess, compose_description, MAX_ANSWER, MAX_QUESTIONS, REVIEW_VERSION
 from roomcare.config import load_settings
 from roomcare.db import get_store
 from roomcare.images import validate_image
@@ -101,13 +101,26 @@ def receipt_card(receipt):
         st.rerun()
 
 
-def run_aeat_analysis(description, image_bytes, image_mime, settings, consent):
+def run_aeat_analysis(description, image_bytes, image_mime, settings, consent, *, answer_texts=()):
     # Screen immediately before any remote API request.
-    if detect_emergency(description):
+    if detect_emergency(description) or any(detect_emergency(text) for text in answer_texts):
         result = analyze_issue(description, image_bytes, image_mime, "", settings.gemini_model)
+        result["emergency"] = True
         result["notice"] = "Sàng lọc an toàn bằng quy tắc: không chờ Gemini khi có dấu hiệu nguy hiểm."
-        return result
-    return analyze_issue(description, image_bytes, image_mime, settings.gemini_api_key if consent else "", settings.gemini_model)
+        return enforce_safety(result, description)
+    return analyze_issue(
+        description, image_bytes, image_mime, settings.gemini_api_key, settings.gemini_model,
+        use_gemini=consent,
+    )
+
+
+def analyze_supplements(pending, answers, settings):
+    description = compose_description(pending["description"], answers, include_labels=False)
+    answer_texts = (answer["answer"] for answer in answers)
+    return run_aeat_analysis(
+        description, pending["image_bytes"], pending["image_mime"], settings, pending.get("consent", False),
+        answer_texts=answer_texts,
+    )
 
 
 def aeat_panel(review):
@@ -136,7 +149,8 @@ def student_page(settings, store):
         st.subheader("02 / Kiểm tra trước khi gửi")
         answers = pending.get("answers", [])
         combined_description = compose_description(pending["description"], answers)
-        final_analysis = enforce_safety(pending["analysis"], combined_description)
+        evidence_description = compose_description(pending["description"], answers, include_labels=False)
+        final_analysis = enforce_safety(pending["analysis"], evidence_description)
         review = assess(pending["description"], final_analysis, answers)
         final_analysis["aeat"] = review
         final_analysis["follow_up_questions"] = []
@@ -151,21 +165,21 @@ def student_page(settings, store):
         question = review["next_question"]
         answer = ""
         if question and not final_analysis["emergency"]:
-            st.markdown(f"**Câu hỏi bổ sung {len(answers) + 1}/2**")
+            st.markdown(f"**Câu hỏi bổ sung {len(answers) + 1}/{MAX_QUESTIONS}**")
             st.write(question["question"])
-            answer = st.text_area("Câu trả lời của bạn", max_chars=MAX_ANSWER, key=f"aeat_answer_{pending['request_id']}_{len(answers)}")
-            if detect_emergency(answer):
+            answer = st.text_area("Câu trả lời của bạn", max_chars=MAX_ANSWER, key=f"aeat_answer_{pending['request_id']}_{len(answers)}").strip()
+            answer_is_emergency = detect_emergency(answer)
+            if answer_is_emergency:
                 st.error("Có dấu hiệu nguy hiểm. Rời xa khu vực và liên hệ hỗ trợ khẩn cấp ngay; không chờ trả lời thêm.")
             qa, skip = st.columns(2)
-            submitted_answer = qa.button("Xác nhận & phân tích lại", type="primary", disabled=not answer.strip(), use_container_width=True)
+            submitted_answer = qa.button("Xác nhận & phân tích lại", type="primary", disabled=not answer, use_container_width=True)
             skipped = skip.button("Không biết / bỏ qua câu này", use_container_width=True)
             if submitted_answer or skipped:
-                next_answers = [*answers, {**question, "answer": answer.strip() if submitted_answer or detect_emergency(answer) else ""}]
-                new_description = compose_description(pending["description"], next_answers)
-                if submitted_answer or detect_emergency(answer):
+                accepted_answer = answer if submitted_answer or answer_is_emergency else ""
+                next_answers = [*answers, {**question, "answer": accepted_answer}]
+                if accepted_answer:
                     with st.spinner("Đang kiểm tra thông tin bổ sung…"):
-                        revised = run_aeat_analysis(new_description, pending["image_bytes"], pending["image_mime"], settings, pending.get("consent", False))
-                    pending["analysis"] = enforce_safety(revised, new_description)
+                        pending["analysis"] = analyze_supplements(pending, next_answers, settings)
                 pending["answers"] = next_answers
                 st.session_state["pending_issue"] = pending
                 st.rerun()
@@ -173,12 +187,11 @@ def student_page(settings, store):
             st.caption("Đã đạt giới hạn câu hỏi hoặc chưa đủ thông tin. Phiếu được đánh dấu cần xác minh.")
         left, right = st.columns(2)
         if left.button("Gửi phiếu cho chủ trọ", type="primary", use_container_width=True):
-            if question and not final_analysis["emergency"] and answer.strip():
-                next_answers = [*answers, {**question, "answer": answer.strip()}]
+            if question and answer:
+                next_answers = [*answers, {**question, "answer": answer}]
                 combined_description = compose_description(pending["description"], next_answers)
                 with st.spinner("Đang kiểm tra thông tin cuối cùng…"):
-                    revised = run_aeat_analysis(combined_description, pending["image_bytes"], pending["image_mime"], settings, pending.get("consent", False))
-                final_analysis = enforce_safety(revised, combined_description)
+                    final_analysis = analyze_supplements(pending, next_answers, settings)
                 final_analysis["aeat"] = assess(pending["description"], final_analysis, next_answers)
                 final_analysis["follow_up_questions"] = []
                 pending["analysis"] = final_analysis
@@ -193,7 +206,7 @@ def student_page(settings, store):
                 st.session_state.pop("pending_issue", None)
                 st.rerun()
         if right.button("Sửa mô tả", use_container_width=True):
-            st.session_state["issue_draft"] = {**pending, "description": combined_description[:3000]}
+            st.session_state["issue_draft"] = {**pending, "description": evidence_description[:3000]}
             st.session_state["form_number"] = st.session_state.get("form_number", 0) + 1
             st.session_state.pop("pending_issue", None)
             st.rerun()
@@ -239,7 +252,6 @@ def student_page(settings, store):
                 with st.spinner("Đang đọc thông tin sự cố…"):
                     analysis = run_aeat_analysis(description.strip(), image_bytes, image_mime, settings, consent)
                 st.session_state["pending_issue"] = dict(room=room.strip(), description=description.strip(), image_bytes=image_bytes, image_mime=image_mime, analysis=analysis, answers=[], consent=consent, request_id=str(uuid.uuid4()), tracking_token=secrets.token_urlsafe(32))
-                st.session_state.pop("additional_details", None)
                 st.rerun()
     with aside:
         st.subheader("Một mô tả rõ, bớt chờ lâu")
@@ -259,7 +271,7 @@ def ticket_detail(ticket):
     st.caption(f"Phòng {ticket['room']} · Gửi lúc {display_time(ticket['created_at'])}")
     st.text(ticket["ai_summary"])
     review = (ticket.get("analysis") or {}).get("aeat")
-    if isinstance(review, dict) and review.get("version") == "aeat-v1":
+    if isinstance(review, dict) and review.get("version") in ("aeat-v1", REVIEW_VERSION):
         with st.expander("Thông tin bổ sung & độ phủ AEAT"):
             aeat_panel(review)
     with st.expander("Mô tả và ảnh đã gửi"):
@@ -434,7 +446,7 @@ def main():
             dashboard(settings, store)
     except Exception:
         st.error("Thao tác chưa hoàn tất. Vui lòng thử lại; ứng dụng không hiển thị chi tiết kết nối để bảo vệ dữ liệu.")
-    st.markdown('<div class="rc-footer">RoomCare AI · Một nơi ở tốt hơn, bắt đầu từ một phản hồi.<br>AI hỗ trợ tiếp nhận; chủ trọ và người có chuyên môn xác minh sự cố.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="rc-footer">RoomCare AI · Một nơi ở tốt hơn, bắt đầu từ một phản hồi. · AEAT v1.1<br>AI hỗ trợ tiếp nhận; chủ trọ và người có chuyên môn xác minh sự cố.</div>', unsafe_allow_html=True)
 
 
 if __name__ == "__main__":
