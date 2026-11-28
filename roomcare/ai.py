@@ -15,7 +15,7 @@ from typing import Any
 
 CATEGORIES = ("Điện", "Nước", "Điều hòa", "Internet", "Nội thất", "Khác")
 PRIORITIES = ("Thấp", "Trung bình", "Cao", "Khẩn cấp")
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 MAX_DESCRIPTION = 4000
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -197,7 +197,6 @@ def _gemini_json(system: str, contents: list[Any], schema: dict[str, Any], api_k
         "system_instruction": system,
         "response_mime_type": "application/json",
         "response_json_schema": schema,
-        "temperature": 0.2,
         "max_output_tokens": 4096,
     }
     # Gemini 2.5 Flash allows disabling thinking. Keep other configurable models
@@ -225,6 +224,8 @@ def analyze_issue(
     image_mime: str | None = None,
     api_key: str = "",
     model: str = DEFAULT_MODEL,
+    *,
+    use_gemini: bool = True,
 ) -> dict[str, Any]:
     """Analyze a tenant report; external service failures always retain demo flow."""
     if not isinstance(description, str) or len(description) > MAX_DESCRIPTION:
@@ -237,8 +238,11 @@ def analyze_issue(
             raise ValueError("Ảnh cần có định dạng JPEG, PNG hoặc WebP.")
     if not description and not image_bytes:
         raise ValueError("Hãy nhập mô tả hoặc thêm ảnh sự cố.")
-    if not api_key.strip():
+    api_key = api_key.strip()
+    if not api_key:
         return _demo_analysis(description, bool(image_bytes), "Chưa cấu hình Gemini API key.")
+    if not use_gemini:
+        return _demo_analysis(description, bool(image_bytes), "Bạn chưa đồng ý gửi dữ liệu tới Gemini.")
     try:
         from google.genai import types
 

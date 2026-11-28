@@ -6,11 +6,12 @@
 
 Repository GitHub: [ndh1808/roomcare-ai](https://github.com/ndh1808/roomcare-ai). Bản web hiện dùng fallback demo + SQLite tạm trên hosting, chỉ dùng dữ liệu giả. Xem [trạng thái bàn giao](docs/DEPLOYMENT_STATUS.md) và [hướng dẫn bật Gemini/Supabase](docs/DEPLOYMENT.md).
 
-## Cải tiến AEAT v1 (Adaptive Evidence-Aware Triage)
+## Cải tiến AEAT v1.1 (Adaptive Evidence-Aware Triage)
 
 - Kiểm tra dấu hiệu nguy hiểm trong văn bản trước khi gọi Gemini; nếu có, không chờ AI hoặc hỏi bổ sung.
 - Gemini tiếp tục phân loại văn bản và ảnh khi có API key và người thuê đồng ý. Chế độ demo chỉ dùng từ khóa, không đọc ảnh.
 - Đo độ phủ của bốn nhóm thông tin: đặc thù loại sự cố, hiện tượng, vị trí, thời điểm. Đây là heuristic dựa trên dấu hiệu và câu trả lời, không phải xác suất đúng hay bằng chứng đã xác minh.
+- Một câu trả lời có thể bổ sung nhiều nhóm thông tin, kể cả khi loại sự cố thay đổi. Các câu bỏ qua hoặc trả lời không biết vẫn để trống những nhóm chưa có thông tin.
 - Hỏi theo trường còn thiếu, tối đa hai câu trong mỗi lượt phân tích; cho phép bỏ qua hoặc gửi phiếu ngay. Phân tích lại sau khi bổ sung; nếu còn thiếu, đánh dấu cần chủ trọ xác minh.
 - Kết quả AEAT lưu trong cột JSON hiện có, không thay đổi schema database; phiếu cũ vẫn xem được.
 - Kiểm thử riêng: `python -m pytest -q tests/test_aeat_upgrade.py`. Độ chính xác Gemini thật, chất lượng ảnh và mức cải thiện so với baseline cần đo trên bộ dữ liệu có nhãn. Chưa tuyên bố kết quả định lượng.
@@ -24,7 +25,7 @@ Repository GitHub: [ndh1808/roomcare-ai](https://github.com/ndh1808/roomcare-ai)
 - Khi chưa có API key hoặc Gemini gặp lỗi, ứng dụng vẫn chạy với kết quả demo **được ghi rõ**. Demo phân loại bằng quy tắc từ mô tả, không tuyên bố đã hiểu ảnh.
 - Có dữ liệu minh họa, kiểm thử tự động, cấu hình triển khai và hướng dẫn cho nhóm mới học lập trình.
 
-Đã kiểm tra 84 tests trên Python 3.12, gồm luồng gửi phiếu → xác thực chủ trọ → cập nhật → tra cứu ở phiên mới. Xem [kết quả và giới hạn kiểm thử](docs/TESTING.md). Bộ 48 tình huống để thử quy tắc demo chạy bằng `python scripts/evaluate_demo.py`; chưa đo chất lượng Gemini thật khi không có key.
+Bộ kiểm thử tự động chạy trên Python 3.12 trong GitHub Actions và bao gồm luồng gửi phiếu, xác thực chủ trọ, cập nhật và tra cứu ở phiên mới. Xem [kết quả và giới hạn kiểm thử](docs/TESTING.md). Để đánh giá quy tắc demo trên 48 tình huống, chạy `python scripts/evaluate_demo.py`.
 
 ## Chạy nhanh trên máy cá nhân
 
@@ -75,7 +76,7 @@ Sao chép `.env.example` thành `.env` khi chạy local. Khi dùng Streamlit Com
 | `ADMIN_USERNAME` | Tên đăng nhập chủ trọ |
 | `ADMIN_PASSWORD_HASH` | Mật khẩu đã băm, tạo bằng `python scripts/hash_password.py` |
 | `GEMINI_API_KEY` | Để trống nếu muốn dùng phân tích demo |
-| `GEMINI_MODEL` | Mặc định `gemini-2.5-flash`; có thể đổi theo model mà tài khoản được dùng |
+| `GEMINI_MODEL` | Mặc định `gemini-3.5-flash-lite`. Có thể đổi theo model mà tài khoản được dùng. |
 
 Ảnh được kiểm tra (tối đa 5 MB, 12 megapixel), bỏ metadata, chuyển thành JPEG với cạnh dài tối đa 1.600 pixel và lưu cùng cơ sở dữ liệu để các thiết bị nhìn thấy cùng dữ liệu. Mã tra cứu được lưu dạng băm; người có cả mã phiếu và mã tra cứu có thể xem phiếu đó. Không chia sẻ mã tra cứu công khai.
 

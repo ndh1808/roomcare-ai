@@ -80,20 +80,27 @@ def test_invalid_input(description, image, mime):
         ai.analyze_issue(description, image, mime)
 
 
-def test_gemini_success_and_image_payload(monkeypatch):
+@pytest.mark.parametrize("model_override", [{}, {"model": "gemini-2.5-flash"}])
+def test_gemini_success_and_image_payload(monkeypatch, model_override):
     genai = pytest.importorskip("google.genai")
     client = MagicMock()
     client.models.generate_content.return_value = SimpleNamespace(text=json.dumps(valid_analysis(), ensure_ascii=False))
     factory = MagicMock()
     factory.return_value.__enter__.return_value = client
     monkeypatch.setattr(genai, "Client", factory)
-    result = ai.analyze_issue("Điều hòa không mát", b"sanitized image", "image/jpeg", api_key="test-only-key")
+    result = ai.analyze_issue("Điều hòa không mát", b"sanitized image", "image/jpeg", api_key="test-only-key", **model_override)
     assert result["source"] == "gemini"
     assert result["safe_advice"] == ai.SAFE_ADVICE["Điều hòa"]
     kwargs = client.models.generate_content.call_args.kwargs
     assert kwargs["contents"][1].inline_data.data == b"sanitized image"
     assert kwargs["contents"][1].inline_data.mime_type == "image/jpeg"
     assert kwargs["config"].response_mime_type == "application/json"
+    assert kwargs["config"].temperature is None
+    assert kwargs["model"] == model_override.get("model", "gemini-3.5-flash-lite")
+    if model_override:
+        assert kwargs["config"].thinking_config.thinking_budget == 0
+    else:
+        assert kwargs["config"].thinking_config is None
     assert factory.call_args.kwargs["http_options"].timeout == 25000
     assert factory.call_args.kwargs["http_options"].retry_options.attempts == 1
     factory.return_value.__exit__.assert_called_once()

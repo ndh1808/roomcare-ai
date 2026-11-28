@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from roomcare import ai
+from roomcare.aeat import MAX_ANSWER
 from roomcare.db import get_store
 
 
@@ -67,15 +69,23 @@ def login(app, password="RoomCareDemo2026!"):
 def test_student_to_landlord_to_fresh_tracking_session(app_environment):
     student = fresh_app()
     student.text_input(key="room_0").set_value("203")
-    student.text_area(key="description_0").set_value("Vòi nước trong phòng bị rò liên tục từ tối qua.")
+    student.text_area(key="description_0").set_value("Có vấn đề trong phòng.")
     click(student, "Phân tích sự cố →")
     assert not student.error
     assert "Phân tích demo" in text_values(student.markdown)
+    assert student.session_state["pending_issue"]["analysis"]["category"] == "Khác"
+    element(student.text_area, "Câu trả lời của bạn").set_value("Vòi nước.").run()
+    click(student, "Xác nhận & phân tích lại")
     assert student.session_state["pending_issue"]["analysis"]["category"] == "Nước"
-    student.text_area(key="additional_details").set_value("Nước nhỏ xuống sàn cạnh bồn rửa.")
+    assert "Câu hỏi bổ sung 2/2" in text_values(student.markdown)
+    assert "Bạn quan sát thấy hiện tượng gì cụ thể?" in text_values(student.markdown)
+    element(student.text_area, "Câu trả lời của bạn").set_value("Nước nhỏ giọt ở đầu vòi trong nhà tắm từ tối qua.")
     click(student, "Gửi phiếu cho chủ trọ")
     assert not student.error
     receipt = student.session_state["receipt"]
+    assert receipt["analysis"]["aeat"]["version"] == "aeat-v1.1"
+    assert receipt["analysis"]["aeat"]["covered_fields"] == 4
+    assert receipt["analysis"]["aeat"]["question_count"] == 2
     code, token = receipt["ticket_code"], receipt["tracking_token"]
     assert code in text_values(student.code)
     assert token in text_values(student.code)
@@ -111,8 +121,9 @@ def test_student_to_landlord_to_fresh_tracking_session(app_environment):
     assert not tracking.error
     assert code in text_values(tracking.subheader)
     assert "Đang xử lý" in text_values(tracking.markdown)
+    assert "Kiểm tra thông tin (AEAT)" in text_values(tracking.markdown)
     assert "Đã tiếp nhận, sẽ liên hệ thời gian kiểm tra." in text_values(tracking.text)
-    assert "Nước nhỏ xuống sàn" in text_values(tracking.text)
+    assert "Nước nhỏ giọt" in text_values(tracking.text)
 
     click(landlord, "Đăng xuất")
     assert not landlord.dataframe
@@ -183,25 +194,62 @@ def test_maximum_form_text_can_be_saved_with_supplement(app_environment):
     app.text_input(key="room_0").set_value("A" * 30)
     app.text_area(key="description_0").set_value("Vòi nước " + "a" * (3000 - len("Vòi nước ")))
     click(app, "Phân tích sự cố →")
-    app.text_area(key="additional_details").set_value("b" * 950)
+    element(app.text_area, "Câu trả lời của bạn").set_value("b" * MAX_ANSWER).run()
+    click(app, "Xác nhận & phân tích lại")
+    element(app.text_area, "Câu trả lời của bạn").set_value("c" * MAX_ANSWER)
     click(app, "Gửi phiếu cho chủ trọ")
     assert not app.error
     receipt = app.session_state["receipt"]
     assert len(receipt["description"]) <= 4000
+    assert "b" * MAX_ANSWER in receipt["description"]
+    assert "c" * MAX_ANSWER in receipt["description"]
     assert len(get_store(app_environment).list_tickets()) == 1
 
 
-def test_added_danger_escalates_before_ticket_is_saved(app_environment):
+@pytest.mark.parametrize("button", ["Xác nhận & phân tích lại", "Không biết / bỏ qua câu này", "Gửi phiếu cho chủ trọ"])
+def test_added_danger_escalates_without_sending_it_to_gemini(app_environment, monkeypatch, button):
+    calls = []
+
+    def fake_gemini(*args):
+        calls.append(args)
+        return {"category": "Điện", "priority": "Trung bình", "summary": "Đèn không sáng.", "follow_up_questions": [], "safe_advice": [], "emergency": False}
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only-key")
+    monkeypatch.setattr(ai, "_gemini_json", fake_gemini)
     app = fresh_app()
+    app.checkbox(key="consent_0").check()
     app.text_input(key="room_0").set_value("101")
     app.text_area(key="description_0").set_value("Đèn trong phòng không sáng.")
     click(app, "Phân tích sự cố →")
-    app.text_area(key="additional_details").set_value("Bây giờ ổ cắm có khói và mùi khét.").run()
-    assert "Thông tin bổ sung có dấu hiệu nguy hiểm" in text_values(app.error)
-    click(app, "Gửi phiếu cho chủ trọ")
+    assert app.session_state["pending_issue"]["analysis"]["source"] == "gemini"
+    # This unaccented answer is detectable on its own even after an accented description.
+    element(app.text_area, "Câu trả lời của bạn").set_value("chay").run()
+    assert "Có dấu hiệu nguy hiểm" in text_values(app.error)
+    click(app, button)
+    if button != "Gửi phiếu cho chủ trọ":
+        assert "Có dấu hiệu nguy hiểm" in text_values(app.error)
+        assert not app.text_area
+        click(app, "Gửi phiếu cho chủ trọ")
     assert not app.error
-    assert app.session_state["receipt"]["priority"] == "Khẩn cấp"
-    assert app.session_state["receipt"]["analysis"]["emergency"] is True
+    receipt = app.session_state["receipt"]
+    assert receipt["priority"] == "Khẩn cấp"
+    assert receipt["analysis"]["emergency"] is True
+    assert "chay" in receipt["description"]
+    assert len(calls) == 1
+
+
+def test_gemini_opt_out_reports_consent_state(app_environment, monkeypatch):
+    def unexpected_call(*args):
+        pytest.fail("Gemini was called without consent")
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only-key")
+    monkeypatch.setattr(ai, "_gemini_json", unexpected_call)
+    app = fresh_app()
+    assert not app.checkbox(key="consent_0").value
+    app.text_input(key="room_0").set_value("101")
+    app.text_area(key="description_0").set_value("Đèn trong phòng không sáng.")
+    click(app, "Phân tích sự cố →")
+    assert "Bạn chưa đồng ý gửi dữ liệu tới Gemini" in text_values(app.caption)
 
 
 def test_edit_keeps_original_draft_and_next_issue_starts_empty(app_environment):
@@ -210,12 +258,12 @@ def test_edit_keeps_original_draft_and_next_issue_starts_empty(app_environment):
     app.text_area(key="description_0").set_value("Mạng Wi-Fi thường xuyên mất kết nối.")
     click(app, "Phân tích sự cố →")
     click(app, "Sửa mô tả")
-    assert app.text_input(key="room_0").value == "A101"
-    assert app.text_area(key="description_0").value == "Mạng Wi-Fi thường xuyên mất kết nối."
+    assert app.text_input(key="room_1").value == "A101"
+    assert app.text_area(key="description_1").value == "Mạng Wi-Fi thường xuyên mất kết nối."
     app.session_state["last_analysis_at"] = 0
     click(app, "Phân tích sự cố →")
     click(app, "Gửi phiếu cho chủ trọ")
     assert not app.error
     click(app, "Báo một sự cố khác")
-    assert app.text_input(key="room_1").value == ""
-    assert app.text_area(key="description_1").value == ""
+    assert app.text_input(key="room_2").value == ""
+    assert app.text_area(key="description_2").value == ""
