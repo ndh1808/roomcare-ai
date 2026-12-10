@@ -34,44 +34,169 @@ def display_time(value):
         return str(value)
 
 
+CATEGORY_ICONS = {"Điện": "⚡", "Nước": "💧", "Điều hòa": "❄️", "Internet": "📶", "Nội thất": "🪑", "Khác": "🔧"}
+PRIORITY_DOTS = {"Khẩn cấp": "🔴", "Cao": "🟠", "Trung bình": "🟡", "Thấp": "🟢"}
+PILL_CLASSES = {
+    "Khẩn cấp": "rc-pill rc-pill--urgent", "Cao": "rc-pill rc-pill--high",
+    "Trung bình": "rc-pill rc-pill--medium", "Thấp": "rc-pill rc-pill--low",
+    "Đã gửi": "rc-pill rc-pill--sent", "Đang xử lý": "rc-pill rc-pill--progress", "Hoàn thành": "rc-pill rc-pill--done",
+    "Gemini AI": "rc-pill rc-pill--muted", "Phân tích demo": "rc-pill rc-pill--muted", "Báo cáo demo": "rc-pill rc-pill--muted",
+}
+
+
 def styling():
     st.markdown("""<style>
     @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
-    html,body,[class*="css"],.stApp {font-family:'Be Vietnam Pro',sans-serif;}
-    .stApp{background:#F5F7F5;color:#203B36;}
-    .block-container{max-width:1180px;padding-top:2rem;padding-bottom:3rem;}
-    h1,h2,h3{letter-spacing:-.035em;color:#163F36;}
-    h1{font-size:2.8rem!important;line-height:1.18!important;font-weight:800!important;}
-    .rc-brand{font-size:1.25rem;font-weight:800;color:#136A51;letter-spacing:-.5px;}
-    .rc-brand span{font-size:.7rem;letter-spacing:1.6px;margin-left:12px;font-weight:500;color:#60756E;}
-    .rc-hero{background:#E5EFE7;padding:32px 36px;border-radius:24px;margin:20px 0 24px;border:1px solid #D5E3D8;}
-    .rc-eyebrow{font-size:.72rem;font-weight:700;letter-spacing:2px;color:#43735D;margin-bottom:14px;}
-    .rc-hero p{max-width:640px;font-size:1rem;line-height:1.8;color:#526A60;margin-bottom:0;}
-    .rc-step{font-size:.8rem;color:#4D7060;margin-top:24px;line-height:1.8;}
-    .rc-pill{display:inline-block;padding:5px 10px;background:#E6F2EC;color:#126247;border-radius:30px;font-size:.75rem;font-weight:600;margin:0 5px 8px 0;}
-    .rc-footer{color:#718079;font-size:.75rem;margin-top:40px;border-top:1px solid #DEE6DF;padding-top:18px;}
-    div[data-testid="stForm"],div[data-testid="stVerticalBlockBorderWrapper"]>div{border-radius:18px;}
-    div[data-testid="stForm"]{background:white;padding:24px;border-color:#DCE6DF;}
-    div[data-testid="stMetric"]{background:white;border:1px solid #E0E8E2;border-radius:16px;padding:18px;}
-    .stButton button,.stDownloadButton button{border-radius:10px;min-height:42px;}
-    div[data-testid="stRadio"]>div{gap:12px;}
-    @media(max-width:640px){.block-container{padding:4.5rem 1rem 2rem;}h1{font-size:2rem!important;}.rc-hero{padding:24px 20px;border-radius:18px;}.rc-brand span{display:block;margin:6px 0 0;}.rc-step{font-size:.72rem;}div[data-testid="stForm"]{padding:16px;}}
+    :root{--rc-green:#136A51;--rc-green-dark:#0E4F3D;--rc-ink:#1C3530;--rc-muted:#5F736C;--rc-line:#DCE6DF;--rc-soft:#EAF3EE;--rc-bg:#F4F7F5;}
+    html,body,[class*="css"],.stApp,button,input,textarea,select{font-family:'Be Vietnam Pro',sans-serif;}
+    .stApp{background:var(--rc-bg);color:var(--rc-ink);}
+    header[data-testid="stHeader"]{background:transparent;box-shadow:none;}
+    .block-container{max-width:1120px;padding-top:3.6rem;padding-bottom:3rem;}
+    h1,h2,h3{letter-spacing:-.03em;color:#143B32;}
+    h1{font-size:2.5rem!important;line-height:1.18!important;font-weight:800!important;}
+    h3{font-size:1.35rem!important;}
+    p,li,label,[data-testid="stMarkdownContainer"]{font-size:1rem;}
+    [data-testid="stText"],[data-testid="stText"] div{font-family:'Be Vietnam Pro',sans-serif!important;font-size:1rem;line-height:1.65;white-space:pre-wrap;color:var(--rc-ink);}
+    [data-testid="stCaptionContainer"]{color:var(--rc-muted);}
+
+    /* Brand bar */
+    .rc-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px;}
+    .rc-brand{display:flex;align-items:center;gap:10px;font-size:1.3rem;font-weight:800;color:var(--rc-green);letter-spacing:-.5px;}
+    .rc-logo{width:36px;height:36px;border-radius:11px;background:var(--rc-green);color:white;display:grid;place-items:center;font-size:1.1rem;}
+    .rc-brand small{display:block;font-size:.68rem;letter-spacing:1.6px;font-weight:600;color:var(--rc-muted);margin-top:1px;}
+    .rc-badge{font-size:.75rem;font-weight:600;color:#7A5B12;background:#FFF4D6;border:1px solid #F3DFA6;padding:5px 11px;border-radius:999px;}
+
+    /* Navigation as segmented tabs */
+    div[data-testid="stRadio"]{margin:12px 0 4px;}
+    div[data-testid="stRadioGroup"]{gap:4px!important;background:white;border:1px solid var(--rc-line);border-radius:14px;padding:5px;display:inline-flex!important;flex-wrap:nowrap;box-shadow:0 1px 2px rgba(20,59,50,.04);}
+    label[data-testid="stRadioOption"]{margin:0!important;padding:9px 18px;border-radius:10px;cursor:pointer;transition:background .15s;}
+    label[data-testid="stRadioOption"]:hover{background:var(--rc-soft);}
+    label[data-testid="stRadioOption"]>div>div:first-child{display:none!important;}
+    label[data-testid="stRadioOption"] p{font-weight:600;color:var(--rc-muted);font-size:.95rem;margin:0;white-space:nowrap;}
+    label[data-testid="stRadioOption"][data-selected="true"]{background:var(--rc-green);}
+    label[data-testid="stRadioOption"][data-selected="true"] p{color:white;}
+
+    /* Hero and stepper */
+    .rc-hero{background:linear-gradient(135deg,#E3F0E7 0%,#EEF5EF 60%,#F7FAF6 100%);padding:34px 38px;border-radius:24px;margin:18px 0 26px;border:1px solid #D3E4D8;}
+    .rc-eyebrow{font-size:.72rem;font-weight:700;letter-spacing:2px;color:#3F735B;margin-bottom:12px;}
+    .rc-hero h1{margin:0 0 12px;padding:0;}
+    .rc-hero p{max-width:620px;font-size:1.05rem;line-height:1.75;color:#4E665C;margin-bottom:0;}
+    .rc-steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px;}
+    .rc-steps.rc-steps--bar{margin:18px 0 22px;}
+    .rc-stepitem{display:flex;align-items:center;gap:8px;padding:7px 14px 7px 7px;border-radius:999px;background:rgba(255,255,255,.7);border:1px solid var(--rc-line);font-size:.85rem;font-weight:600;color:var(--rc-muted);}
+    .rc-stepitem b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--rc-soft);color:var(--rc-green);font-size:.78rem;}
+    .rc-stepitem.is-active{background:var(--rc-green);border-color:var(--rc-green);color:white;}
+    .rc-stepitem.is-active b{background:white;color:var(--rc-green);}
+    .rc-stepitem.is-done b{background:var(--rc-green);color:white;}
+
+    /* Pills */
+    .rc-pills{margin:2px 0 4px;}
+    .rc-pill{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;background:var(--rc-soft);color:#126247;border-radius:999px;font-size:.8rem;font-weight:700;margin:0 6px 8px 0;border:1px solid transparent;}
+    .rc-pill--urgent{background:#FDE7E7;color:#A61B1B;border-color:#F6C4C4;}
+    .rc-pill--high{background:#FFEEDD;color:#A3480B;border-color:#F8D3B0;}
+    .rc-pill--medium{background:#FFF6D8;color:#7A5B12;border-color:#F1E0A6;}
+    .rc-pill--low{background:#E3F4E9;color:#1D6B41;border-color:#C5E6D1;}
+    .rc-pill--sent{background:#E8EEF9;color:#2C4A86;}
+    .rc-pill--progress{background:#FFF2DC;color:#8A5A0B;}
+    .rc-pill--done{background:#E3F4E9;color:#1D6B41;}
+    .rc-pill--muted{background:white;color:var(--rc-muted);border-color:var(--rc-line);font-weight:600;}
+
+    /* Section labels and evidence chips */
+    .rc-label{font-size:.78rem;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--rc-muted);margin:14px 0 6px;}
+    .rc-chip{display:inline-block;padding:4px 10px;border-radius:8px;font-size:.82rem;font-weight:600;margin:0 6px 6px 0;}
+    .rc-chip--ok{background:#E3F4E9;color:#1D6B41;}
+    .rc-chip--miss{background:#F1F3F2;color:#6B7A74;border:1px dashed #C9D3CE;}
+    .rc-tip{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #EDF2EE;}
+    .rc-tip:last-child{border-bottom:none;}
+    .rc-tip .rc-tipicon{width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:var(--rc-soft);display:grid;place-items:center;font-size:1rem;}
+    .rc-tip b{display:block;color:#143B32;font-size:.95rem;margin-bottom:2px;}
+    .rc-tip span{color:var(--rc-muted);font-size:.9rem;line-height:1.55;}
+    .rc-footer{color:#718079;font-size:.78rem;margin-top:44px;border-top:1px solid var(--rc-line);padding-top:18px;line-height:1.7;}
+
+    /* Cards, forms and inputs */
+    div[data-testid="stForm"],div[data-testid="stVerticalBlockBorderWrapper"]{border-radius:18px;}
+    div[data-testid="stForm"]{background:white;padding:26px;border:1px solid var(--rc-line);box-shadow:0 1px 2px rgba(20,59,50,.04),0 8px 24px rgba(20,59,50,.05);}
+    div[data-testid="stLayoutWrapper"]>div[data-testid="stVerticalBlock"]{background:white;border-color:var(--rc-line)!important;border-radius:18px;box-shadow:0 1px 2px rgba(20,59,50,.04),0 8px 24px rgba(20,59,50,.05);}
+    div[data-testid="stTextInputRootElement"],div[data-testid="stTextAreaRootElement"],div[data-baseweb="select"]>div{background:#FBFCFB!important;border:1px solid #D3DED7!important;border-radius:11px!important;}
+    div[data-testid="stTextInputRootElement"]:focus-within,div[data-testid="stTextAreaRootElement"]:focus-within{border-color:var(--rc-green)!important;box-shadow:0 0 0 3px rgba(19,106,81,.15);}
+    div[data-testid="stTextInputRootElement"] input,div[data-testid="stTextAreaRootElement"] textarea{background:transparent!important;font-size:1rem;}
+    [data-testid="stFileUploaderDropzone"]{background:#FBFCFB!important;border:1.5px dashed #C3D3C9!important;border-radius:12px!important;}
+    div[data-baseweb="select"]>div{background:#FBFCFB!important;}
+    div[data-testid="stMetric"]{background:white;border:1px solid var(--rc-line);border-radius:16px;padding:18px 20px;box-shadow:0 1px 2px rgba(20,59,50,.04);}
+    [data-testid="stMetricValue"],[data-testid="stMetricValue"] div,[data-testid="stMetricValue"] p{font-size:2.1rem!important;font-weight:800!important;color:#143B32;line-height:1.2;}
+    [data-testid="stMetricLabel"] p{font-size:.88rem!important;font-weight:600;color:var(--rc-muted);}
+    .stButton button,.stDownloadButton button,div[data-testid="stFormSubmitButton"] button{border-radius:11px;min-height:46px;font-weight:600;font-size:.98rem;}
+    button[kind="primary"],button[kind="primaryFormSubmit"]{background:var(--rc-green)!important;border-color:var(--rc-green)!important;color:white!important;}
+    button[kind="primary"]:hover,button[kind="primaryFormSubmit"]:hover{background:var(--rc-green-dark)!important;border-color:var(--rc-green-dark)!important;}
+    div[data-testid="stAlert"]{border-radius:14px;}
+    div[data-testid="stCode"] pre{font-size:1.05rem!important;border-radius:12px;}
+    div[data-testid="stTabs"] button[role="tab"] p{font-weight:600;font-size:.98rem;}
+    div[data-testid="stProgress"]>div>div>div>div{background:var(--rc-green);}
+
+    @media(max-width:640px){
+      .block-container{padding:3.6rem 1rem 2rem;}
+      h1{font-size:1.9rem!important;}
+      .rc-hero{padding:24px 20px;border-radius:18px;margin-top:12px;}
+      .rc-hero p{font-size:.98rem;}
+      .rc-stepitem{font-size:.78rem;padding:5px 11px 5px 5px;}
+      .rc-stepitem b{width:20px;height:20px;}
+      div[data-testid="stForm"]{padding:16px;}
+      div[data-testid="stElementContainer"]:has(div[data-testid="stRadio"]),div[data-testid="stRadio"],div[data-testid="stRadio"]>div{width:100%!important;}
+      div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetric"]){flex-wrap:wrap!important;gap:10px!important;}
+      div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetric"])>div[data-testid="stColumn"]{min-width:calc(50% - 5px)!important;flex:1 1 calc(50% - 5px)!important;width:calc(50% - 5px)!important;}
+      div[data-testid="stMetric"]{padding:12px 14px;}
+      [data-testid="stMetricValue"],[data-testid="stMetricValue"] div,[data-testid="stMetricValue"] p{font-size:1.6rem!important;}
+      div[data-testid="stRadioGroup"]{display:flex!important;width:100%;}
+      .rc-steps{flex-wrap:nowrap;}
+      .rc-stepitem:not(.is-active) span{display:none;}
+      .rc-stepitem:not(.is-active){padding:5px;}
+      div[data-testid="stRadioGroup"]>div{flex:1;}
+      label[data-testid="stRadioOption"]{width:100%;justify-content:center;padding:9px 4px;}
+      label[data-testid="stRadioOption"]>div{width:100%;justify-content:center;}
+      label[data-testid="stRadioOption"] p{font-size:.86rem;text-align:center;}
+    }
     </style>""", unsafe_allow_html=True)
 
 
 def pills(*values):
-    st.markdown("".join(f'<span class="rc-pill">{html.escape(str(v))}</span>' for v in values), unsafe_allow_html=True)
+    def label(value):
+        value = str(value)
+        icon = CATEGORY_ICONS.get(value)
+        return f"{icon} {value}" if icon else value
+    st.markdown(
+        '<div class="rc-pills">' + "".join(
+            f'<span class="{PILL_CLASSES.get(str(v), "rc-pill")}">{html.escape(label(v))}</span>' for v in values
+        ) + "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def section_label(text):
+    st.markdown(f'<div class="rc-label">{html.escape(text)}</div>', unsafe_allow_html=True)
+
+
+def stepper(active, *, bar=True):
+    steps = ("Kể lại sự cố", "Kiểm tra tóm tắt", "Theo dõi phiếu")
+    items = []
+    for number, name in enumerate(steps, start=1):
+        state = "is-active" if number == active else ("is-done" if number < active else "")
+        mark = "✓" if number < active else str(number)
+        items.append(f'<div class="rc-stepitem {state}" title="{name}"><b>{mark}</b><span>{name}</span></div>')
+    return f'<div class="rc-steps{" rc-steps--bar" if bar else ""}">' + "".join(items) + "</div>"
 
 
 def analysis_card(analysis):
+    if analysis.get("emergency"):
+        st.error("🚨 **Có dấu hiệu nguy hiểm.** Rời xa khu vực, liên hệ chủ trọ và hỗ trợ khẩn cấp tại địa phương ngay; không chờ xử lý phiếu.")
     pills(analysis["category"], analysis["priority"], "Gemini AI" if analysis["source"] == "gemini" else "Phân tích demo")
+    section_label("Tóm tắt")
     st.text(analysis["summary"])
     if analysis.get("notice"):
         st.caption(analysis["notice"])
-    if analysis.get("emergency"):
-        st.error("Có dấu hiệu nguy hiểm. Rời xa khu vực, liên hệ chủ trọ và hỗ trợ khẩn cấp tại địa phương ngay; không chờ xử lý phiếu.")
-    for advice in analysis.get("safe_advice", []):
-        st.write("• " + advice)
+    if analysis.get("safe_advice"):
+        section_label("Bạn nên làm gì lúc này")
+        for advice in analysis["safe_advice"]:
+            st.markdown("👉 " + advice)
     if analysis.get("follow_up_questions"):
         st.markdown("**Thông tin nên bổ sung cho chủ trọ**")
         for question in analysis["follow_up_questions"]:
@@ -79,10 +204,10 @@ def analysis_card(analysis):
 
 
 def receipt_card(receipt):
-    st.success("Đã gửi phiếu. Chủ trọ có thể xem yêu cầu trong dashboard.")
+    st.success("🎉 Đã gửi phiếu. Chủ trọ có thể xem yêu cầu trong dashboard.")
     with st.container(border=True):
         st.subheader("Giữ lại thông tin tra cứu của bạn")
-        st.caption("Cần cả mã phiếu và khóa bảo mật để xem tình trạng. Không chia sẻ khóa với người khác.")
+        st.caption("Bạn cần cả mã phiếu và khóa tra cứu để xem tình trạng sau này. Hãy lưu lại ngay, không chia sẻ khóa với người khác.")
         st.markdown("**Mã phiếu**")
         st.code(receipt["ticket_code"], language=None)
         token = receipt.get("tracking_token")
@@ -90,7 +215,7 @@ def receipt_card(receipt):
             st.markdown("**Khóa tra cứu**")
             st.code(token, language=None)
             body = f"ROOMCARE AI\nMã phiếu: {receipt['ticket_code']}\nKhóa tra cứu: {token}\nPhòng: {receipt['room']}\nHãy giữ riêng thông tin này.\n"
-            st.download_button("Lưu thông tin tra cứu", body, file_name=f"{receipt['ticket_code']}.txt", mime="text/plain", key="download_receipt")
+            st.download_button("Lưu thông tin tra cứu", body, file_name=f"{receipt['ticket_code']}.txt", mime="text/plain", key="download_receipt", type="primary", use_container_width=True)
         else:
             st.info("Phiếu đã được ghi nhận trước đó. Hãy dùng khóa tra cứu đã lưu từ lần gửi đầu tiên.")
     if st.button("Báo một sự cố khác", key="new_issue"):
@@ -127,26 +252,29 @@ def aeat_panel(review):
     st.markdown("**Kiểm tra thông tin (AEAT)**")
     count, total = review["covered_fields"], review["required_fields"]
     st.progress(count / total, text=f"{count}/{total} nhóm thông tin có dấu hiệu hoặc câu trả lời")
+    chips = [f'<span class="rc-chip rc-chip--ok">✓ {html.escape(item["label"])}</span>' for item in review["evidence"].values()]
+    chips += [f'<span class="rc-chip rc-chip--miss">? {html.escape(label)}</span>' for label in review["missing_fields"]]
+    if chips:
+        st.markdown("".join(chips), unsafe_allow_html=True)
     st.caption("Độ phủ dựa trên dấu hiệu văn bản và câu trả lời, không phải xác suất đúng. Ảnh chưa được tính là bằng chứng đã xác minh.")
-    if review["evidence"]:
-        st.write("Đã ghi nhận: " + ", ".join(item["label"] for item in review["evidence"].values()))
-    if review["missing_fields"]:
-        st.caption("Cần làm rõ: " + ", ".join(review["missing_fields"]))
     if review["requires_human_review"]:
         st.info("Chủ trọ cần xác minh thông tin hoặc nguy cơ. Bạn vẫn có thể gửi phiếu ngay.")
 
 
 def student_page(settings, store):
-    st.markdown('''<div class="rc-hero"><div class="rc-eyebrow">GÓC NHỎ AN TÂM · SINH VIÊN</div>
-    <h1>Phòng có sự cố?<br>Để RoomCare giúp bạn.</h1>
-    <p>Gửi ảnh hoặc kể lại điều đang xảy ra. RoomCare giúp làm rõ thông tin để chủ trọ tiếp nhận và theo dõi sửa chữa.</p>
-    <div class="rc-step">01 &nbsp; Kể lại sự cố &nbsp;&nbsp; → &nbsp;&nbsp; 02 &nbsp; Kiểm tra tóm tắt &nbsp;&nbsp; → &nbsp;&nbsp; 03 &nbsp; Theo dõi phiếu</div></div>''', unsafe_allow_html=True)
     if st.session_state.get("receipt"):
+        st.markdown(stepper(3), unsafe_allow_html=True)
         receipt_card(st.session_state["receipt"])
         return
     pending = st.session_state.get("pending_issue")
+    if not pending:
+        st.markdown('''<div class="rc-hero"><div class="rc-eyebrow">GÓC NHỎ AN TÂM · SINH VIÊN</div>
+        <h1>Phòng có sự cố?<br>Để RoomCare giúp bạn.</h1>
+        <p>Kể lại điều đang xảy ra hoặc gửi một tấm ảnh. RoomCare giúp làm rõ thông tin để chủ trọ tiếp nhận và theo dõi sửa chữa.</p>'''
+                    + stepper(1, bar=False) + "</div>", unsafe_allow_html=True)
     if pending:
-        st.subheader("02 / Kiểm tra trước khi gửi")
+        st.markdown(stepper(2), unsafe_allow_html=True)
+        st.subheader("Kiểm tra trước khi gửi")
         answers = pending.get("answers", [])
         combined_description = compose_description(pending["description"], answers)
         evidence_description = compose_description(pending["description"], answers, include_labels=False)
@@ -165,14 +293,15 @@ def student_page(settings, store):
         question = review["next_question"]
         answer = ""
         if question and not final_analysis["emergency"]:
-            st.markdown(f"**Câu hỏi bổ sung {len(answers) + 1}/{MAX_QUESTIONS}**")
-            st.write(question["question"])
-            answer = st.text_area("Câu trả lời của bạn", max_chars=MAX_ANSWER, key=f"aeat_answer_{pending['request_id']}_{len(answers)}").strip()
+            question_box = st.container(border=True)
+            question_box.markdown(f"**💬 Câu hỏi bổ sung {len(answers) + 1}/{MAX_QUESTIONS}**")
+            question_box.markdown(question["question"])
+            answer = question_box.text_area("Câu trả lời của bạn", max_chars=MAX_ANSWER, key=f"aeat_answer_{pending['request_id']}_{len(answers)}").strip()
             answer_is_emergency = detect_emergency(answer)
             if answer_is_emergency:
-                st.error("Có dấu hiệu nguy hiểm. Rời xa khu vực và liên hệ hỗ trợ khẩn cấp ngay; không chờ trả lời thêm.")
-            qa, skip = st.columns(2)
-            submitted_answer = qa.button("Xác nhận & phân tích lại", type="primary", disabled=not answer, use_container_width=True)
+                question_box.error("Có dấu hiệu nguy hiểm. Rời xa khu vực và liên hệ hỗ trợ khẩn cấp ngay; không chờ trả lời thêm.")
+            qa, skip = question_box.columns(2)
+            submitted_answer = qa.button("Xác nhận & phân tích lại", disabled=not answer, use_container_width=True)
             skipped = skip.button("Không biết / bỏ qua câu này", use_container_width=True)
             if submitted_answer or skipped:
                 accepted_answer = answer if submitted_answer or answer_is_emergency else ""
@@ -214,7 +343,7 @@ def student_page(settings, store):
 
     main, aside = st.columns([1.65, 1], gap="large")
     with main:
-        st.subheader("01 / Báo sự cố")
+        st.subheader("Báo sự cố")
         n = st.session_state.get("form_number", 0)
         draft = st.session_state.get("issue_draft", {})
         with st.form(f"issue_form_{n}"):
@@ -254,15 +383,15 @@ def student_page(settings, store):
                 st.session_state["pending_issue"] = dict(room=room.strip(), description=description.strip(), image_bytes=image_bytes, image_mime=image_mime, analysis=analysis, answers=[], consent=consent, request_id=str(uuid.uuid4()), tracking_token=secrets.token_urlsafe(32))
                 st.rerun()
     with aside:
-        st.subheader("Một mô tả rõ, bớt chờ lâu")
+        st.subheader("Mô tả rõ, bớt chờ lâu")
         with st.container(border=True):
-            st.markdown("**Thiết bị nào gặp lỗi?**")
-            st.write("Điều hòa, vòi nước, ổ điện, Wi-Fi…")
-            st.markdown("**Bạn quan sát được gì?**")
-            st.write("Kể hiện tượng và thời điểm bắt đầu. Bạn không cần tự tìm nguyên nhân.")
-            st.markdown("**Ảnh có thể giúp làm rõ**")
-            st.write("Chụp toàn cảnh và vị trí sự cố từ nơi an toàn.")
-        st.warning("Nếu có khói, tia lửa, mùi gas hoặc dấu hiệu rò điện: rời xa khu vực và liên hệ hỗ trợ ngay. Không chờ phản hồi từ ứng dụng.")
+            st.markdown(
+                '<div class="rc-tip"><div class="rc-tipicon">🔌</div><div><b>Thiết bị nào gặp lỗi?</b><span>Điều hòa, vòi nước, ổ điện, Wi-Fi…</span></div></div>'
+                '<div class="rc-tip"><div class="rc-tipicon">👀</div><div><b>Bạn thấy hiện tượng gì?</b><span>Kể hiện tượng và lúc bắt đầu. Bạn không cần tự tìm nguyên nhân.</span></div></div>'
+                '<div class="rc-tip"><div class="rc-tipicon">📷</div><div><b>Ảnh giúp chủ trọ hiểu nhanh</b><span>Chụp toàn cảnh và vị trí sự cố từ nơi an toàn.</span></div></div>',
+                unsafe_allow_html=True,
+            )
+        st.warning("🔥 **Có khói, tia lửa, mùi gas hoặc rò điện?** Rời xa khu vực và gọi hỗ trợ ngay. Đừng chờ phản hồi từ ứng dụng.")
 
 
 def ticket_detail(ticket):
@@ -278,20 +407,20 @@ def ticket_detail(ticket):
         st.text(ticket["description"] or "Chỉ gửi hình ảnh.")
         if ticket.get("image_bytes"):
             st.image(ticket["image_bytes"], width=360)
-    st.markdown("**Tiến trình xử lý**")
+    section_label("Tiến trình xử lý")
     for event in ticket.get("history", []):
-        st.write(f"{display_time(event['created_at'])} — {event['status']}")
+        st.markdown(f"**{html.escape(event['status'])}** · <span style='color:#5F736C'>{display_time(event['created_at'])}</span>", unsafe_allow_html=True)
         if event.get("note"):
             st.text(event["note"])
 
 
 def tracking_page(store):
     st.title("Phiếu của bạn đến đâu rồi?")
-    st.write("Nhập thông tin đã nhận khi gửi phiếu để xem cập nhật từ chủ trọ.")
+    st.write("Nhập mã phiếu và khóa tra cứu bạn nhận được khi gửi phiếu để xem cập nhật từ chủ trọ.")
     with st.form("tracking_form"):
         code = st.text_input("Mã phiếu", placeholder="RC-…", max_chars=60)
         token = st.text_input("Khóa tra cứu", type="password", max_chars=150)
-        submitted = st.form_submit_button("Tra cứu tình trạng", type="primary")
+        submitted = st.form_submit_button("Tra cứu tình trạng", type="primary", use_container_width=True)
     if submitted:
         if not code.strip() or not token.strip():
             st.warning("Hãy nhập cả mã phiếu và khóa tra cứu.")
@@ -316,7 +445,7 @@ def admin_login(settings, store):
     with st.form("login_form"):
         username = st.text_input("Tên đăng nhập", max_chars=80)
         password = st.text_input("Mật khẩu", type="password", max_chars=256)
-        login = st.form_submit_button("Đăng nhập", type="primary")
+        login = st.form_submit_button("Đăng nhập", type="primary", use_container_width=True)
     if login:
         # A single configured-account bucket prevents guessing alternate usernames
         # from bypassing the persistent login limit.
@@ -373,7 +502,7 @@ def dashboard(settings, store):
         if not selected:
             st.info("Chưa có phiếu phù hợp. Phiếu mới từ sinh viên sẽ xuất hiện tại đây.")
         else:
-            rows = [{"Mã phiếu": t["ticket_code"], "Phòng": t["room"], "Nhóm": t["category"], "Ưu tiên": t["priority"], "Trạng thái": t["status"], "Tóm tắt": t["ai_summary"]} for t in selected]
+            rows = [{"Mã phiếu": t["ticket_code"], "Phòng": t["room"], "Nhóm": f'{CATEGORY_ICONS.get(t["category"], "")} {t["category"]}', "Ưu tiên": f'{PRIORITY_DOTS.get(t["priority"], "")} {t["priority"]}', "Trạng thái": t["status"], "Tóm tắt": t["ai_summary"]} for t in selected]
             st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
             chosen_code = st.selectbox("Chọn phiếu để xử lý", [t["ticket_code"] for t in selected], format_func=lambda c: next(f"{c} · Phòng {t['room']} · {t['category']}" for t in selected if t["ticket_code"] == c))
             chosen = next(t for t in selected if t["ticket_code"] == chosen_code)
@@ -422,7 +551,9 @@ def dashboard(settings, store):
 
 def main():
     styling()
-    st.markdown('<div class="rc-brand">⌂ &nbsp; RoomCare AI <span>CHĂM CHÚT NƠI BẠN Ở</span></div>', unsafe_allow_html=True)
+    brand_slot = st.empty()
+    brand_html = '<div class="rc-top"><div class="rc-brand"><div class="rc-logo">⌂</div><div>RoomCare AI<small>CHĂM CHÚT NƠI BẠN Ở</small></div></div>{badge}</div>'
+    brand_slot.markdown(brand_html.format(badge=""), unsafe_allow_html=True)
     try:
         settings = load_settings()
         store = get_store(settings.database_url)
@@ -434,8 +565,11 @@ def main():
     except Exception:
         st.error("Chưa kết nối được cơ sở dữ liệu. Chủ ứng dụng cần kiểm tra cấu hình và quyền kết nối.")
         st.stop()
+    badge = ""
     if settings.demo_mode:
-        st.caption("BẢN DEMO · Chỉ sử dụng dữ liệu giả lập." + (" Dữ liệu đang lưu trên máy chạy ứng dụng." if not settings.shared_database else " Dữ liệu dùng chung giữa các thiết bị."))
+        badge_title = "Chỉ sử dụng dữ liệu giả lập." + (" Dữ liệu đang lưu trên máy chạy ứng dụng." if not settings.shared_database else " Dữ liệu dùng chung giữa các thiết bị.")
+        badge = f'<span class="rc-badge" title="{html.escape(badge_title)}">Bản demo · dữ liệu giả lập</span>'
+    brand_slot.markdown(brand_html.format(badge=badge), unsafe_allow_html=True)
     nav = st.radio("Điều hướng", ["Báo sự cố", "Tra cứu phiếu", "Chủ trọ"], horizontal=True, label_visibility="collapsed", key="navigation")
     try:
         if nav == "Báo sự cố":
