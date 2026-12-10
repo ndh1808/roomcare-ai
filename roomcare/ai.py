@@ -72,23 +72,29 @@ def detect_emergency(description: str) -> bool:
     """Conservative escalation, not a medical or engineering diagnosis.
 
     Negation is intentionally not used to downgrade uncertain danger reports.
-    'chạy' is not confused with 'cháy' on normally accented Vietnamese inputs.
+    Accent removal merges words with very different meanings (chảy/cháy,
+    khởi/khói), so those cues are matched on the accented text. Unaccented
+    cues are only used when the whole report is typed without accents.
     """
     text = _fold(description)
+    original = unicodedata.normalize("NFC", description.casefold())
     phrases = (
         "dien giat", "ro dien", "chap dien", "dien chap", "dien bi chap", "chap chay", "tia lua", "phong dien",
-        "mui khet", "khoi", "boc lua", "bat lua", "no binh", "mui gas", "ro gas",
+        "mui khet", "boc khoi", "boc lua", "bat lua", "no binh", "mui gas", "ro gas",
         "ro ri gas", "ro khi", "xi gas", "khi gas", "mui ga", "ro ga", "xi ga",
         "sap tran", "tran sap", "sap tuong", "tuong sap", "sap nha", "electrical shock",
         "electric shock", "sparks", "gas leak", "smoke", "on fire",
-        "boc chay", "chay no", "o cam chay", "bi chay", "lua chay",
+        "boc chay", "o cam chay",
     )
     if any(re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", text) for phrase in phrases):
         return True
-    if re.search(r"(?<!\w)cháy(?!\w)", description.casefold()):
+    if re.search(r"(?<!\w)(?:cháy|khói)(?!\w)", original):
         return True
-    if description.isascii() and re.search(r"(?<!\w)chay(?!\w)", text):
-        return True
+    if description.isascii():
+        if re.search(r"(?<!\w)chay(?!\w)(?!\s+(?:nuoc|ri|ra|thanh dong)\b)", text):
+            return True
+        if re.search(r"(?<!\w)khoi(?!\w)(?!\s+(?:dong|phuc|tao|nghiep)\b)", text):
+            return True
     return False
 
 
@@ -106,15 +112,22 @@ def _category(description: str) -> str:
         "ong": ("ống", "ong"), "cong": ("cống", "cong"),
         "dien": ("điện", "dien"), "den": ("đèn", "den"),
     }
+    unaccented = description.isascii()
+    appliance = re.search(r"(?<!\w)(?:tu lanh|may giat|binh nong lanh|noi com)(?!\w)", text)
+
     def matches(keyword):
+        if keyword in ("khong lanh", "khong mat") and appliance:
+            return False
         variants = ambiguous.get(keyword)
         if variants:
-            return any(re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", original) for word in variants)
+            accented, literal = variants
+            words = (accented, literal) if unaccented else (accented,)
+            return any(re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", original) for word in words)
         return bool(re.search(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", text))
     groups = (
         ("Điều hòa", ("dieu hoa", "may lanh", "khong lanh", "khong mat")),
         ("Internet", ("wifi", "wi-fi", "internet", "mang", "router", "modem")),
-        ("Điện", ("dien", "o cam", "bong den", "den", "cong tac", "cau dao", "aptomat")),
+        ("Điện", ("dien", "o cam", "bong den", "den", "cong tac", "cau dao", "aptomat", "tu lanh", "may giat", "binh nong lanh", "noi com")),
         ("Nước", ("nuoc", "voi", "ong", "bon cau", "lavabo", "cong", "tham dot", "nghet")),
         ("Nội thất", ("giuong", "ban", "ghe", "tu", "cua", "khoa", "ban le", "san", "tran", "tuong")),
     )
