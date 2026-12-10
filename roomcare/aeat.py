@@ -11,10 +11,28 @@ def fold(value: str) -> str:
     raw = unicodedata.normalize("NFD", value.casefold()).replace("đ", "d")
     return " ".join("".join(c for c in raw if unicodedata.category(c) != "Mn").split())
 
+# Common Vietnamese function words that collapse into equipment cues once
+# accents are removed (từ→tu "tủ", của→cua "cửa", bạn→ban "bàn", đó/do→do).
+_FUNCTION_WORDS = re.compile(r"(?<!\w)(?:của|bạn|đó|do|đồ)(?!\w)")
+_TU_FROM = re.compile(r"(?<!\w)từ(?!\w)")
+
+
+def evidence_fold(value: str) -> str:
+    """Fold for cue matching without letting function words count as evidence.
+
+    Unaccented reports cannot be disambiguated and are folded unchanged.
+    """
+    if value.isascii():
+        return fold(value)
+    text = _FUNCTION_WORDS.sub(" ", unicodedata.normalize("NFC", value.casefold()))
+    # Keep "từ" (from) as a time cue without it matching furniture "tủ".
+    return fold(_TU_FROM.sub("tuu", text))
+
+
 COMMON = {
-    "symptom": ("Hiện tượng", r"\b(?:hong|loi|khong|mat|ro|ri|chay|nho giot|tac|nghet|nut|vo|long|gay|yeu|keu|nhap nhay|mui|khoi|tia lua|do|dong nuoc)\b", "Bạn quan sát thấy hiện tượng gì cụ thể?"),
+    "symptom": ("Hiện tượng", r"\b(?:hong|loi|khong|mat|ro|ri|chay|nho giot|tac|nghet|nut|vo|long|gay|yeu|keu|nhap nhay|mui|khoi|tia lua|den do|bao do|dong nuoc|cham|ket|cup|chap chon)\b", "Bạn quan sát thấy hiện tượng gì cụ thể?"),
     "location": ("Vị trí", r"\b(?:duoi|tren|canh|gan|goc|nha tam|toilet|bep|ban cong|cua ra vao|tuong|tran|san|o cam|lavabo|bon rua)\b", "Sự cố xảy ra ở vị trí nào trong phòng?"),
-    "onset": ("Thời điểm", r"\b(?:tu sang|sang nay|trua nay|chieu nay|toi qua|toi nay|dem qua|hom nay|hom qua|vua|tu luc|luc|bat dau|\d+\s*(?:gio|ngay|tuan|phut))\b", "Sự cố bắt đầu từ khi nào?"),
+    "onset": ("Thời điểm", r"\b(?:tuu? sang|sang nay|trua nay|chieu nay|toi qua|toi nay|dem qua|hom nay|hom qua|vua|tuu? luc|luc|bat dau|\d+\s*(?:gio|ngay|tuan|phut))\b", "Sự cố bắt đầu từ khi nào?"),
 }
 CATEGORY_FIELDS = {
     "Điện": ("Thiết bị / phạm vi mất điện", r"\b(?:o cam|bong den|den|cong tac|aptomat|cau dao|day dien|ca phong|toan phong|tat ca|mot o|mot thiet bi)\b", "Sự cố xảy ra ở một thiết bị/ổ cắm hay toàn bộ phòng?"),
@@ -47,7 +65,7 @@ def assess(description: str, analysis: dict, answers: list[dict] | None = None) 
     category = analysis.get("category", "Khác")
     category = category if category in CATEGORY_FIELDS else "Khác"
     rules = {"specific": CATEGORY_FIELDS[category], **COMMON}
-    normalized = fold(description)
+    normalized = evidence_fold(description)
     evidence = {}
     for key, (label, pattern, _) in rules.items():
         match = re.search(pattern, normalized)
@@ -64,7 +82,7 @@ def assess(description: str, analysis: dict, answers: list[dict] | None = None) 
             continue
         if applies_to_field:
             evidence[field] = {"label": rules[field][0], "source": "user_answer", "cue": value}
-        normalized_answer = fold(value)
+        normalized_answer = evidence_fold(value)
         for key, (label, pattern, _) in rules.items():
             if key not in evidence and re.search(pattern, normalized_answer):
                 evidence[key] = {"label": label, "source": "user_answer", "cue": value}
