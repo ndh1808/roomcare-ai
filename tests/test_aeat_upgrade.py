@@ -82,3 +82,18 @@ def test_budget_survives_category_change():
     q2 = assess("Có lỗi", analysis("Nước"), [{**q1, "answer": "Một thiết bị"}])["next_question"]
     r = assess("Có lỗi", analysis("Điều hòa"), [{**q1, "answer": "Một thiết bị"}, {**q2, "answer": "Chưa rõ"}])
     assert r["question_count"] == 2 and r["next_question"] is None
+
+
+def test_function_words_are_not_evidence():
+    r = assess("Đồ của bạn để đó", analysis("Nội thất"))
+    assert "specific" not in r["evidence"] and "symptom" not in r["evidence"]
+
+
+def test_because_is_not_a_symptom():
+    r = assess("Mạng từ hôm qua do router", analysis("Internet"))
+    assert "symptom" not in r["evidence"]
+    assert r["evidence"]["onset"]["cue"] == "hom qua"
+
+
+def test_slow_network_is_a_symptom():
+    assert "symptom" in assess("Mạng chậm", analysis("Internet"))["evidence"]
