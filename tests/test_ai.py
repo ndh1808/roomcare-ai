@@ -194,3 +194,26 @@ def test_report_rejects_fabricated_action(monkeypatch):
     result = ai.generate_report([{"category": "Điện", "status": "Đã gửi"}], api_key="test-key")
     assert result["source"] == "demo"
     assert "repair_wiring" not in result["text"]
+
+
+@pytest.mark.parametrize("description", [
+    "Vòi nước bị chảy liên tục", "Bồn cầu bị chảy nước hoài", "Ống nước bị chảy ra sàn",
+    "Điều hòa không khởi động được", "Máy lạnh chạy nhưng nước chảy xuống tường",
+    "voi nuoc bi chay nuoc", "dieu hoa khong khoi dong duoc",
+])
+def test_leaks_and_startup_are_not_fire_or_smoke(description):
+    assert ai.detect_emergency(description) is False
+
+
+@pytest.mark.parametrize("description", ["Ổ cắm bị cháy đen", "Phòng có khói", "co khoi trong phong", "o cam bi chay"])
+def test_fire_and_smoke_still_escalate(description):
+    assert ai.detect_emergency(description) is True
+
+
+@pytest.mark.parametrize("description,category", [
+    ("Tủ lạnh không lạnh", "Điện"),
+    ("Mình mang laptop qua phòng khác vẫn vào được, chỉ phòng này lỗi", "Khác"),
+    ("mang wifi cham", "Internet"),
+])
+def test_category_ambiguity(description, category):
+    assert ai.analyze_issue(description)["category"] == category
